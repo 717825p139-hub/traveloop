@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Create account – Traveloop{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">🌿 Traveloop</div>
+    <h1 class="auth-title">Start exploring</h1>
+    <p class="auth-sub">Create your free Traveloop account</p>
+    <form method="POST">
+      <div class="form-group">
+        <label>Full name</label>
+        <input type="text" name="name" placeholder="Alex Nakamura" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" name="email" placeholder="you@email.com" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" name="password" placeholder="At least 8 characters" required minlength="8">
+      </div>
+      <button type="submit" class="btn-primary btn-block">Create account</button>
+    </form>
+    <p class="auth-footer">Already have one? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </div>
+</div>
+{% endblock %}

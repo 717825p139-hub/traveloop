@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Packing – {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Packing — {{ trip.name }}</h1>
+    <p class="muted" id="pack-progress">{{ items | selectattr('is_packed') | list | length }} of {{ items | length }} packed</p>
+  </div>
+  <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-outline btn-sm">← Back</a>
+</div>
+
+<div class="inline-form" style="margin-bottom:1.5rem">
+  <input type="text" id="new-item-name" placeholder="Add item…" />
+  <select id="new-item-cat">
+    <option value="General">General</option>
+    <option value="Documents">Documents</option>
+    <option value="Clothing">Clothing</option>
+    <option value="Electronics">Electronics</option>
+    <option value="Toiletries">Toiletries</option>
+    <option value="Medicine">Medicine</option>
+  </select>
+  <button class="btn-primary btn-sm" onclick="addPackingItem('{{ trip._id }}')">Add</button>
+</div>
+
+{% set categories = items | map(attribute='category') | unique | list %}
+{% for cat in categories %}
+<div class="pack-category">
+  <h3 class="pack-cat-title">{{ cat }}</h3>
+  {% for item in items if item.category == cat %}
+  <div class="pack-item {% if item.is_packed %}packed{% endif %}" data-item-id="{{ item._id }}">
+    <span class="pack-check" onclick="togglePacking('{{ item._id }}', this)">
+      {% if item.is_packed %}✓{% endif %}
+    </span>
+    <span class="pack-label">{{ item.name }}</span>
+    <button class="btn-danger btn-xs" onclick="deletePackingItem('{{ item._id }}', this)">×</button>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% if not items %}
+<div class="empty-state"><p>Nothing added yet. Start adding items above!</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+async function addPackingItem(tripId) {
+  const name = document.getElementById('new-item-name').value.trim();
+  if (!name) return;
+  const cat = document.getElementById('new-item-cat').value;
+  const res = await fetch('/api/packing', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({trip_id: tripId, name, category: cat})
+  });
+  if (res.ok) location.reload();
+}
+async function togglePacking(itemId, el) {
+  await fetch(`/api/packing/${itemId}/toggle`, {method:'POST'});
+  const row = el.closest('.pack-item');
+  row.classList.toggle('packed');
+  el.textContent = row.classList.contains('packed') ? '✓' : '';
+}
+async function deletePackingItem(itemId, btn) {
+  await fetch(`/api/packing/${itemId}`, {method:'DELETE'});
+  btn.closest('.pack-item').remove();
+}
+</script>
+{% endblock %}

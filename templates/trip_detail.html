@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if mode == 'create' %}New trip{% elif mode == 'edit' %}Edit {{ trip.name }}{% else %}{{ trip.name }}{% endif %} – Traveloop
+{% endblock %}
+{% block content %}
+
+{% if mode in ['create', 'edit'] %}
+<div class="page-header">
+  <h1>{% if mode == 'create' %}Plan a new trip{% else %}Edit trip{% endif %}</h1>
+</div>
+<form method="POST" class="form-card">
+  <div class="form-group">
+    <label>Trip name *</label>
+    <input type="text" name="name" value="{{ trip.name if trip else '' }}" placeholder="Southeast Asia Loop" required>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>Start date</label>
+      <input type="date" name="start_date" value="{{ trip.start_date if trip else '' }}">
+    </div>
+    <div class="form-group">
+      <label>End date</label>
+      <input type="date" name="end_date" value="{{ trip.end_date if trip else '' }}">
+    </div>
+  </div>
+  <div class="form-group">
+    <label>Description</label>
+    <textarea name="description" rows="3" placeholder="A quick overview of the trip…">{{ trip.description if trip else '' }}</textarea>
+  </div>
+  <div class="form-group">
+    <label>Total budget (USD)</label>
+    <input type="number" name="budget" value="{{ trip.budget if trip else '' }}" placeholder="4000" min="0" step="0.01">
+  </div>
+  <div class="form-check">
+    <input type="checkbox" name="is_public" id="is_public" {% if trip and trip.is_public %}checked{% endif %}>
+    <label for="is_public">Make trip public (shareable link)</label>
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">{% if mode == 'create' %}Create trip{% else %}Save changes{% endif %}</button>
+    <a href="{{ url_for('trips.my_trips') }}" class="btn-ghost">Cancel</a>
+  </div>
+</form>
+
+{% else %}
+{# View mode #}
+<div class="trip-detail-header">
+  <div>
+    <h1 class="trip-detail-title">{{ trip.name }}</h1>
+    <p class="trip-detail-meta">{{ trip.start_date or '—' }} → {{ trip.end_date or '—' }}</p>
+    {% if trip.description %}<p class="trip-detail-desc">{{ trip.description }}</p>{% endif %}
+  </div>
+  <div class="trip-detail-actions">
+    <a href="{{ url_for('trips.edit_trip', trip_id=trip._id) }}" class="btn-outline btn-sm">Edit</a>
+    <a href="{{ url_for('trips.trip_itinerary', trip_id=trip._id) }}" class="btn-outline btn-sm">📋 Itinerary</a>
+    <a href="{{ url_for('budget.trip_budget', trip_id=trip._id) }}" class="btn-outline btn-sm">Budget</a>
+    <a href="{{ url_for('packing.packing_list', trip_id=trip._id) }}" class="btn-outline btn-sm">Packing</a>
+    <a href="{{ url_for('notes.trip_notes', trip_id=trip._id) }}" class="btn-outline btn-sm">Notes</a>
+    {% if trip.is_public %}
+    <a href="{{ url_for('trips.public_trip', share_token=trip.share_token) }}" target="_blank" class="btn-outline btn-sm">Share link ↗</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="itinerary-builder">
+  <div class="section-head">
+    <h2>Itinerary</h2>
+    <div style="display:flex;gap:8px">
+      <button class="btn-ghost btn-sm" onclick="openAIPlanner()">✨ AI Trip Planner</button>
+      <button class="btn-primary btn-sm" onclick="document.getElementById('add-stop-form').classList.toggle('hidden')">+ Add stop</button>
+    </div>
+  </div>
+
+  <div id="add-stop-form" class="inline-form hidden">
+    <input type="text" id="stop-city" placeholder="City name" />
+    <input type="text" id="stop-country" placeholder="Country" />
+    <input type="date" id="stop-arrival" />
+    <input type="date" id="stop-departure" />
+    <button class="btn-primary btn-sm" onclick="addStop('{{ trip._id }}')">Add</button>
+    <button class="btn-ghost btn-sm" onclick="document.getElementById('add-stop-form').classList.add('hidden')">Cancel</button>
+  </div>
+
+  <div id="stops-list">
+  {% for stop in stops %}
+  <div class="stop-block" data-stop-id="{{ stop._id }}">
+    <div class="stop-header">
+      <span class="stop-dot"></span>
+      <div class="stop-info">
+        <strong>{{ stop.city }}{% if stop.country %}, {{ stop.country }}{% endif %}</strong>
+        <span class="stop-dates">{{ stop.arrival_date or '' }}{% if stop.departure_date %} → {{ stop.departure_date }}{% endif %}</span>
+      </div>
+      <button class="btn-ghost btn-xs" onclick="suggestActivities('{{ stop._id }}', '{{ trip._id }}', this)" title="AI suggestions">✨</button>
+      <button class="btn-danger btn-xs" onclick="deleteStop('{{ stop._id }}', this)">Remove</button>
+    </div>
+
+    <div class="activities-list">
+      {% for act in stop.activities %}
+      <div class="activity-row" data-act-id="{{ act._id }}">
+        <span class="act-time">{{ act.time or '—' }}</span>
+        <span class="act-name">{{ act.name }}</span>
+        <span class="act-cat tag">{{ act.category or '' }}</span>
+        <span class="act-cost">{% if act.cost %}${{ '%.0f'|format(act.cost) }}{% endif %}</span>
+        <button class="btn-danger btn-xs" onclick="deleteActivity('{{ act._id }}', this)">×</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="add-activity-row">
+      <input type="text" placeholder="Activity name" class="act-input-name" />
+      <select class="act-input-cat">
+        <option value="">Category</option>
+        <option>Sightseeing</option>
+        <option>Food</option>
+        <option>Transport</option>
+        <option>Adventure</option>
+        <option>Accommodation</option>
+        <option>Other</option>
+      </select>
+      <input type="time" class="act-input-time" />
+      <input type="number" placeholder="Cost $" class="act-input-cost" min="0" step="0.01" />
+      <button class="btn-primary btn-xs" onclick="addActivity('{{ stop._id }}', this)">+ Add</button>
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const TRIP_ID = "{{ trip._id if trip else '' }}";
+
+async function addStop(tripId) {
+  const city = document.getElementById('stop-city').value.trim();
+  if (!city) return alert('City is required');
+  const res = await fetch('/api/stops', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      trip_id: tripId,
+      city,
+      country: document.getElementById('stop-country').value.trim(),
+      arrival_date: document.getElementById('stop-arrival').value,
+      departure_date: document.getElementById('stop-departure').value,
+    })
+  });
+  if (res.ok) location.reload();
+  else alert('Failed to add stop');
+}
+
+async function deleteStop(stopId, btn) {
+  if (!confirm('Remove this stop and all its activities?')) return;
+  const res = await fetch(`/api/stops/${stopId}`, {method: 'DELETE'});
+  if (res.ok) btn.closest('.stop-block').remove();
+}
+
+async function addActivity(stopId, btn) {
+  const row = btn.closest('.add-activity-row');
+  const name = row.querySelector('.act-input-name').value.trim();
+  if (!name) return alert('Activity name is required');
+  const res = await fetch('/api/activities', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      stop_id: stopId,
+      name,
+      category: row.querySelector('.act-input-cat').value,
+      time: row.querySelector('.act-input-time').value,
+      cost: parseFloat(row.querySelector('.act-input-cost').value) || 0,
+    })
+  });
+  if (res.ok) location.reload();
+  else alert('Failed to add activity');
+}
+
+async function deleteActivity(actId, btn) {
+  const res = await fetch(`/api/activities/${actId}`, {method: 'DELETE'});
+  if (res.ok) btn.closest('.activity-row').remove();
+}
+
+// ── AI: suggest activities for a stop ──
+async function suggestActivities(stopId, tripId, btn) {
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/ai/suggest-activities', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({stop_id: stopId, trip_id: tripId}),
+    });
+    const data = await res.json();
+    if (data.error) { alert('AI error: ' + data.error); return; }
+    showSuggestionsModal(stopId, data.suggestions);
+  } catch(e) {
+    alert('Failed to get suggestions. Check your ANTHROPIC_API_KEY in .env');
+  } finally {
+    btn.textContent = '✨';
+    btn.disabled = false;
+  }
+}
+
+function showSuggestionsModal(stopId, suggestions) {
+  let modal = document.getElementById('ai-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'ai-modal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:999;display:flex;align-items:center;justify-content:center;padding:1rem';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;padding:2rem;max-width:560px;width:100%;max-height:80vh;overflow-y:auto;position:relative">
+      <h2 style="font-family:var(--font-display);margin-bottom:1rem">✨ AI Activity Suggestions</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:1.25rem">Click any suggestion to add it to this stop.</p>
+      <div id="suggestion-list">
+        ${suggestions.map(s => `
+          <div class="suggestion-item" onclick="addSuggestion('${stopId}', ${JSON.stringify(s).replace(/'/g,"&#39;")}, this)">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span style="flex:1;font-weight:500;font-size:14px">${s.name}</span>
+              ${s.category ? `<span class="tag">${s.category}</span>` : ''}
+              ${s.time ? `<span class="muted" style="font-size:12px">${s.time}</span>` : ''}
+              ${s.cost ? `<span style="font-size:13px;color:var(--brand-dark);font-weight:500">$${s.cost}</span>` : ''}
+            </div>
+            ${s.notes ? `<p style="font-size:13px;color:var(--muted);margin-top:4px">${s.notes}</p>` : ''}
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:1.5rem;text-align:right">
+        <button class="btn-ghost btn-sm" onclick="document.getElementById('ai-modal').remove()">Close</button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+async function addSuggestion(stopId, suggestion, el) {
+  el.style.opacity = '0.5';
+  el.style.pointerEvents = 'none';
+  const res = await fetch('/api/activities', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      stop_id: stopId,
+      name: suggestion.name,
+      category: suggestion.category || '',
+      time: suggestion.time || '',
+      cost: suggestion.cost || 0,
+      notes: suggestion.notes || '',
+    }),
+  });
+  if (res.ok) {
+    el.innerHTML = '<span style="color:var(--brand)">✓ Added</span>';
+  } else {
+    el.style.opacity = '1';
+    el.style.pointerEvents = 'auto';
+    alert('Failed to add activity');
+  }
+}
+
+// ── AI: full trip planner modal ──
+function openAIPlanner() {
+  let modal = document.getElementById('ai-planner-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'ai-planner-modal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:999;display:flex;align-items:center;justify-content:center;padding:1rem';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;padding:2rem;max-width:520px;width:100%;max-height:85vh;overflow-y:auto">
+      <h2 style="font-family:var(--font-display);margin-bottom:0.5rem">✨ AI Trip Planner</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:1.25rem">Describe what you love and Claude will suggest a complete itinerary.</p>
+      <div class="form-group">
+        <label>What do you love? <span style="font-weight:400;color:var(--muted)">(food, culture, adventure…)</span></label>
+        <input type="text" id="ai-pref" placeholder="beaches, local cuisine, history, hiking" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:var(--font-body)">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <div class="form-group">
+          <label>Duration</label>
+          <input type="text" id="ai-dur" placeholder="10 days" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:var(--font-body)">
+        </div>
+        <div class="form-group">
+          <label>Budget</label>
+          <input type="text" id="ai-bud" placeholder="$2000" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:var(--font-body)">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Travel style</label>
+        <select id="ai-style" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:var(--font-body)">
+          <option value="balanced">Balanced mix</option>
+          <option value="budget backpacker">Budget backpacker</option>
+          <option value="luxury">Luxury</option>
+          <option value="family friendly">Family-friendly</option>
+          <option value="solo adventurer">Solo adventurer</option>
+          <option value="romantic couples">Romantic couples</option>
+        </select>
+      </div>
+      <div id="ai-result" style="display:none"></div>
+      <div style="display:flex;gap:8px;margin-top:1.25rem;justify-content:flex-end">
+        <button class="btn-ghost btn-sm" onclick="document.getElementById('ai-planner-modal').remove()">Cancel</button>
+        <button class="btn-primary btn-sm" onclick="runAIPlanner()" id="ai-plan-btn">Generate itinerary</button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+async function runAIPlanner() {
+  const btn = document.getElementById('ai-plan-btn');
+  btn.textContent = 'Thinking…';
+  btn.disabled = true;
+  const res = await fetch('/api/ai/suggest-trip', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      preferences: document.getElementById('ai-pref').value,
+      duration: document.getElementById('ai-dur').value,
+      budget: document.getElementById('ai-bud').value,
+      style: document.getElementById('ai-style').value,
+    }),
+  });
+  const data = await res.json();
+  btn.textContent = 'Generate itinerary';
+  btn.disabled = false;
+  if (data.error) { alert('AI error: ' + data.error); return; }
+  const s = data.suggestion;
+  const el = document.getElementById('ai-result');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div style="border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-top:1rem;background:var(--surf)">
+      <h3 style="font-family:var(--font-display);font-size:1.1rem;margin-bottom:6px">${s.name}</h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:1rem">${s.description}</p>
+      ${s.stops.map(stop => `
+        <div style="margin-bottom:0.75rem;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:8px">
+          <strong style="font-size:14px">${stop.city}, ${stop.country}</strong>
+          <span class="muted" style="font-size:12px;margin-left:8px">${stop.days} day${stop.days>1?'s':''}</span>
+          <ul style="margin-top:6px;padding-left:1.2rem;font-size:13px;color:var(--muted)">
+            ${stop.highlights.map(h => `<li>${h}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
+      <p style="font-size:12px;color:var(--muted);margin-top:0.75rem">Use this as inspiration — add stops manually to your trip above.</p>
+    </div>
+  `;
+}
+</script>
+<style>
+.suggestion-item { border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:8px; cursor:pointer; transition:border-color .15s,background .15s; }
+.suggestion-item:hover { border-color:var(--brand); background:var(--brand-light); }
+</style>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ trip.name }} – Shared Itinerary{% endblock %}
+{% block content %}
+<div class="public-header">
+  <div class="public-badge">🌍 Public itinerary</div>
+  <h1>{{ trip.name }}</h1>
+  <p class="muted">{{ trip.start_date or '' }}{% if trip.end_date %} → {{ trip.end_date }}{% endif %}</p>
+  {% if trip.description %}<p>{{ trip.description }}</p>{% endif %}
+</div>
+
+{% for stop in stops %}
+<div class="stop-block">
+  <div class="stop-header">
+    <span class="stop-dot"></span>
+    <div class="stop-info">
+      <strong>{{ stop.city }}{% if stop.country %}, {{ stop.country }}{% endif %}</strong>
+      <span class="stop-dates">{{ stop.arrival_date or '' }}{% if stop.departure_date %} → {{ stop.departure_date }}{% endif %}</span>
+    </div>
+  </div>
+  <div class="activities-list">
+    {% for act in stop.activities %}
+    <div class="activity-row">
+      <span class="act-time">{{ act.time or '—' }}</span>
+      <span class="act-name">{{ act.name }}</span>
+      <span class="act-cat tag">{{ act.category or '' }}</span>
+      <span class="act-cost">{% if act.cost %}${{ '%.0f'|format(act.cost) }}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+<div style="text-align:center;margin:3rem 0">
+  <p class="muted">Want to plan your own trip?</p>
+  <a href="{{ url_for('auth.signup') }}" class="btn-primary">Create a free account</a>
+</div>
+{% endblock %}

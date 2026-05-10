@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Notes – {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Notes — {{ trip.name }}</h1>
+  </div>
+  <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-outline btn-sm">← Back</a>
+</div>
+
+<div class="note-compose">
+  <textarea id="new-note" rows="3" placeholder="Jot down a note, reminder, or detail…"></textarea>
+  <div class="form-row">
+    <input type="date" id="note-date" />
+    <button class="btn-primary btn-sm" onclick="addNote('{{ trip._id }}')">Save note</button>
+  </div>
+</div>
+
+{% for note in notes %}
+<div class="note-card" data-note-id="{{ note._id }}">
+  <div class="note-date">{{ note.note_date or '' }} {% if note.updated_at %}· saved {{ note.updated_at.strftime('%b %d') }}{% endif %}</div>
+  <div class="note-content" contenteditable="true" onblur="updateNote('{{ note._id }}', this)">{{ note.content }}</div>
+  <button class="btn-danger btn-xs" onclick="deleteNote('{{ note._id }}', this)">Delete</button>
+</div>
+{% else %}
+<div class="empty-state"><p>No notes yet. Write something above!</p></div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+async function addNote(tripId) {
+  const content = document.getElementById('new-note').value.trim();
+  if (!content) return;
+  await fetch('/api/notes', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({trip_id: tripId, content, note_date: document.getElementById('note-date').value})
+  });
+  location.reload();
+}
+async function updateNote(noteId, el) {
+  await fetch(`/api/notes/${noteId}`, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({content: el.textContent.trim()})
+  });
+}
+async function deleteNote(noteId, btn) {
+  await fetch(`/api/notes/${noteId}`, {method:'DELETE'});
+  btn.closest('.note-card').remove();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Itinerary – {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ trip.name }}</h1>
+    <p class="muted">{{ trip.start_date or '—' }} → {{ trip.end_date or '—' }}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-outline btn-sm">← Back to trip</a>
+    {% if trip.is_public %}
+    <a href="{{ url_for('trips.public_trip', share_token=trip.share_token) }}" target="_blank" class="btn-ghost btn-sm">Share ↗</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if stops %}
+<div class="itinerary-timeline">
+  {% for stop in stops %}
+  <div class="timeline-stop">
+    <div class="timeline-connector">
+      <div class="timeline-dot"></div>
+      {% if not loop.last %}<div class="timeline-line"></div>{% endif %}
+    </div>
+    <div class="timeline-content">
+      <div class="timeline-stop-header">
+        <div>
+          <h2 class="timeline-city">{{ stop.city }}{% if stop.country %}, <span class="muted">{{ stop.country }}</span>{% endif %}</h2>
+          {% if stop.arrival_date or stop.departure_date %}
+          <p class="timeline-dates muted">
+            {{ stop.arrival_date or '' }}{% if stop.departure_date %} → {{ stop.departure_date }}{% endif %}
+          </p>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if stop.activities %}
+      <div class="timeline-activities">
+        {% for act in stop.activities %}
+        <div class="timeline-act">
+          <span class="tl-time">{{ act.time or '—' }}</span>
+          <div class="tl-body">
+            <span class="tl-name">{{ act.name }}</span>
+            {% if act.category %}<span class="tag">{{ act.category }}</span>{% endif %}
+            {% if act.notes %}<p class="tl-notes muted">{{ act.notes }}</p>{% endif %}
+          </div>
+          {% if act.cost %}<span class="tl-cost">${{ '%.0f'|format(act.cost) }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted" style="font-size:13px;padding:0.5rem 0">No activities added yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <p>No stops added yet. <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}">Add stops to your itinerary.</a></p>
+</div>
+{% endif %}
+{% endblock %}

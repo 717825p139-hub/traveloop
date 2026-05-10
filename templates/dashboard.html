@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Traveloop{% endblock %}
+{% block content %}
+<div class="hero-banner">
+  <div class="hero-inner">
+    <p class="hero-label">Good to see you</p>
+    <h1 class="hero-title">Where will you<br>wander next, {{ current_user.name.split()[0] }}?</h1>
+    <a href="{{ url_for('trips.new_trip') }}" class="btn-primary btn-lg">+ Plan a new trip</a>
+  </div>
+</div>
+
+<div class="page-section">
+  <div class="section-head">
+    <h2>Upcoming trips</h2>
+    <a href="{{ url_for('trips.my_trips') }}" class="see-all">See all →</a>
+  </div>
+  {% if trips %}
+  <div class="trip-grid">
+    {% for trip in trips %}
+    <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="trip-card">
+      <div class="trip-card-header">
+        <span class="trip-icon">✈️</span>
+        <span class="trip-badge">{{ trip.start_date or 'No date' }}</span>
+      </div>
+      <div class="trip-card-name">{{ trip.name }}</div>
+      <div class="trip-card-meta">{{ trip.end_date or '' }}</div>
+      <div class="trip-card-actions">
+        <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-sm btn-outline">View</a>
+        <a href="{{ url_for('trips.edit_trip', trip_id=trip._id) }}" class="btn-sm btn-ghost">Edit</a>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No trips yet — <a href="{{ url_for('trips.new_trip') }}">plan your first one!</a></p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

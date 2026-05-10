@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Budget – {{ trip.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Budget — {{ trip.name }}</h1>
+    <p class="muted">{{ trip.start_date or '—' }} → {{ trip.end_date or '—' }}</p>
+  </div>
+  <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-outline btn-sm">← Back to trip</a>
+</div>
+
+<div class="budget-grid">
+  <div class="stat-card">
+    <div class="stat-label">Estimated total</div>
+    <div class="stat-num">${{ '%.0f'|format(total) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Your budget</div>
+    <div class="stat-num">${{ '%.0f'|format(budget) }}</div>
+  </div>
+  <div class="stat-card {% if total > budget %}stat-over{% endif %}">
+    <div class="stat-label">Remaining</div>
+    <div class="stat-num">${{ '%.0f'|format(remaining) }}</div>
+  </div>
+</div>
+
+{% if budget > 0 %}
+<div class="budget-bar-wrap">
+  <div class="budget-bar">
+    <div class="budget-fill" style="width: {{ [[(total/budget*100)|round|int, 0]|max, 100]|min }}%"></div>
+  </div>
+  <div class="budget-bar-labels">
+    <span>{{ '%.0f'|format(total/budget*100 if budget else 0) }}% used</span>
+    {% if total > budget %}<span class="danger">Over budget!</span>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="section-head" style="margin-top:2rem"><h2>Breakdown by category</h2></div>
+{% if categories %}
+<div class="breakdown-list">
+  {% for cat, amount in categories.items() | sort(attribute=1, reverse=True) %}
+  <div class="breakdown-row">
+    <div class="breakdown-label">{{ cat }}</div>
+    <div class="breakdown-amount">${{ '%.0f'|format(amount) }}</div>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill" style="width: {{ '%.0f'|format(amount/total*100 if total else 0) }}%"></div>
+    </div>
+    <div class="breakdown-pct">{{ '%.0f'|format(amount/total*100 if total else 0) }}%</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><p>No activities with costs yet. Add activities to your trip to see the budget breakdown.</p></div>
+{% endif %}
+{% endblock %}

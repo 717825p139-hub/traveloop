@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My Trips – Traveloop{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>My trips</h1>
+  <a href="{{ url_for('trips.new_trip') }}" class="btn-primary">+ New trip</a>
+</div>
+{% if trips %}
+<div class="trip-grid">
+  {% for trip in trips %}
+  <div class="trip-card">
+    <div class="trip-card-header">
+      <span class="trip-icon">✈️</span>
+      {% if trip.is_public %}<span class="trip-badge trip-badge-green">Public</span>{% endif %}
+    </div>
+    <div class="trip-card-name">{{ trip.name }}</div>
+    <div class="trip-card-meta">{{ trip.start_date or '—' }} → {{ trip.end_date or '—' }}</div>
+    {% if trip.description %}<div class="trip-card-desc">{{ trip.description[:80] }}{% if trip.description|length > 80 %}…{% endif %}</div>{% endif %}
+    <div class="trip-card-actions">
+      <a href="{{ url_for('trips.trip_detail', trip_id=trip._id) }}" class="btn-sm btn-outline">View</a>
+      <a href="{{ url_for('trips.edit_trip', trip_id=trip._id) }}" class="btn-sm btn-ghost">Edit</a>
+      <a href="{{ url_for('budget.trip_budget', trip_id=trip._id) }}" class="btn-sm btn-ghost">Budget</a>
+      <a href="{{ url_for('packing.packing_list', trip_id=trip._id) }}" class="btn-sm btn-ghost">Packing</a>
+      <form method="POST" action="{{ url_for('trips.delete_trip', trip_id=trip._id) }}" style="display:inline" onsubmit="return confirm('Delete this trip?')">
+        <button type="submit" class="btn-sm btn-danger">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No trips yet</h2>
+  <p>Start planning your first adventure.</p>
+  <a href="{{ url_for('trips.new_trip') }}" class="btn-primary">Create trip</a>
+</div>
+{% endif %}
+{% endblock %}
